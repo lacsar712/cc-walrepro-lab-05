@@ -116,6 +116,29 @@ def page_bundle() -> dict[str, Any]:
         "key_field": "replay_no",
     }
 
+
+def page_board() -> dict[str, Any]:
+    """崩溃重放列表首屏单包：列表 + 汇总 + 缺口账册锁态 + 试档 hex + 阻断队列，一次请求拿全。"""
+    from services.gap_ledger import board as gap_board
+    from services.wal_gate import triage
+    from services.wal_core import scenario_gap, scenario_gap_filled
+    return {
+        "service": "replays_svc",
+        "title": TITLE,
+        "table": TABLE,
+        "items": list_items(),
+        "summary": summarize(),
+        "gap": gap_board(),
+        "gap_fixtures": {
+            "gap_hex": scenario_gap().hex(),
+            "filled_hex": scenario_gap_filled().hex(),
+            "gap_lsn": 22,
+            "gap_range": [21, 23],
+        },
+        "triage": triage(),
+        "key_field": "replay_no",
+    }
+
 def rply_check_01() -> str:
     """值班核对 1：崩溃重放与预写重放链对照。"""
     s = summarize()

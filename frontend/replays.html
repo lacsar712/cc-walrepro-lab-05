@@ -14,6 +14,25 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card gap-install-card" data-gap-surface="replay">
+      <div class="card-head">
+        <h2>缺口链安装 · 四面同锁</h2>
+        <span class="gap-badge gap-open" id="gap-page-lock" data-gap-page-lock>缺口未补</span>
+      </div>
+      <p class="muted">日志号有缺口时禁止把记录装进重放结果。文本框已预填缺口试档（日志号 21 跳到 23，空槽 22）；安装会被缺口账册拒绝并在此露出拒因，重放条数不会抬高。补齐空槽后，本页与检查点附页才改可安装/可钉。</p>
+      <div class="row">
+        <label style="flex:1">缺口段十六进制<textarea id="gap-install-hex" rows="3" placeholder="WAL1 缺口段十六进制"></textarea></label>
+      </div>
+      <div class="row">
+        <button type="button" class="gap-btn gap-btn-deny" id="btn-install-gap" data-gap-action="replay-install">安装缺口段到重放</button>
+        <button type="button" class="gap-btn" onclick="document.getElementById('gap-ledger-box').scrollIntoView({behavior:'smooth',block:'start'})">定位缺口账册</button>
+      </div>
+      <div id="gap-reject-box" class="flash err hidden" data-gap-reject></div>
+    </section>
+    <section class="card" data-gap-surface="ledger">
+      <div class="card-head"><h2>缺口账册</h2><span class="muted">重放主行 · 缺口边 · 检查点边 · 复原边 同册对账，锁态四面联动</span></div>
+      <div id="gap-ledger-box"><p class="muted">缺口账册加载中…</p></div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
@@ -73,6 +92,7 @@
     <button type="button" id="btn-logout">退出</button>
   </aside>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/gapdesk.js"></script>
   <script src="/static/js/pages/replays.js"></script>
 </body>
 </html>

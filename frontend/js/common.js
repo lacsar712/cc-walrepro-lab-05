@@ -1,5 +1,6 @@
 window.WR = {
   tokenKey: "walrepro_token",
+  user: null,
   getToken() { try { return sessionStorage.getItem(this.tokenKey) || ""; } catch (err) { return ""; } },
   setToken(token) {
     try {
@@ -36,33 +37,48 @@ window.WR = {
     if (good.some((x) => s.indexOf(x) >= 0)) return '<span class="chip ok">' + s + "</span>";
     return '<span class="chip">' + s + "</span>";
   },
-  async boot(title) {
-    this.wireChrome();
-    let me = null;
-    try { me = await this.get("/api/me"); } catch (err) { me = null; }
-    if (!me || !me.user) { location.href = "/login"; return; }
+  applyUser(user, title) {
+    if (!user) return;
+    this.user = user;
     const banner = document.getElementById("session-banner");
-    if (banner) banner.textContent = me.user.username + " · " + me.user.role + (title ? " · " + title : "");
-    if (me.user.role !== "dispatcher") {
+    if (banner) banner.textContent = user.username + " · " + user.role + (title ? " · " + title : "");
+    if (user.role !== "dispatcher") {
       document.querySelectorAll("[data-write-only]").forEach((el) => {
         el.style.opacity = 0.55;
         el.querySelectorAll("input,button,select,textarea").forEach((node) => { node.disabled = true; });
       });
+      document.querySelectorAll("[data-gap-action]").forEach((btn) => { btn.disabled = true; });
     }
+  },
+  async boot(title, opts) {
+    this.wireChrome();
+    let user = null;
+    if (opts && opts.user) {
+      user = opts.user;
+    } else {
+      let me = null;
+      try { me = await this.get("/api/me"); } catch (err) { me = null; }
+      if (me && me.user) user = me.user;
+    }
+    if (!user) { location.href = "/login"; return; }
+    this.applyUser(user, title);
     this.renderChainHint();
+  },
+  renderTriage(box, data) {
+    if (!box) return;
+    if (!data || !data.items || !data.items.length) {
+      box.innerHTML = '<span class="chip ok">当前没有阻断提示</span>';
+      return;
+    }
+    box.innerHTML = "<p class=\"muted\">共 " + data.count + " 条</p><ul>" +
+      data.items.slice(0, 12).map((item) => "<li>" + this.chipForStatus(item.kind) + " " + item.ref + " · " + item.text + "</li>").join("") +
+      "</ul>";
   },
   renderChainHint() {
     const box = document.getElementById("triage-hint");
     if (!box) return;
-    this.get("/api/gate/triage").then((data) => {
-      if (!data.items || !data.items.length) {
-        box.innerHTML = '<span class="chip ok">当前没有阻断提示</span>';
-        return;
-      }
-      box.innerHTML = "<p class=\"muted\">共 " + data.count + " 条</p><ul>" +
-        data.items.slice(0, 12).map((item) => "<li>" + this.chipForStatus(item.kind) + " " + item.ref + " · " + item.text + "</li>").join("") +
-        "</ul>";
-    }).catch((err) => { box.textContent = err.message || String(err); });
+    this.get("/api/gate/triage").then((data) => this.renderTriage(box, data))
+      .catch((err) => { box.textContent = err.message || String(err); });
   },
   renderReadiness(el, readiness) {
     if (!el || !readiness) return;

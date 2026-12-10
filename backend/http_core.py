@@ -12,7 +12,7 @@ from db import ensure_db
 from seed import seed_data
 from session_util import COOKIE, current_user, require_login, require_write
 from services.policy import policy_bundle
-from services import GATE_MOD
+from services import GATE_MOD, gap_ledger
 
 FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
 
@@ -55,6 +55,14 @@ def _expect_lsn(body: dict | None):
         return int(float(raw)), None
     except (TypeError, ValueError):
         return None, "期望日志号不是整数"
+
+
+def _is_gap_install_body(body: dict | None) -> bool:
+    data = body or {}
+    # 普通在册表单带 replay_no；缺口安装请求带段内容或空槽键。
+    return not data.get("replay_no") and any(
+        key in data for key in ("hex", "segments", "gap_key", "gap_no")
+    )
 
 
 def _blobs_from_body(body: dict | None):
@@ -159,6 +167,18 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         from services.wal_core import layout_notes
         return json_bytes({"notes": layout_notes()}) + (None, None, None)
+    if method == "GET" and path == "/api/wal/gap-fixtures":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.wal_core import scenario_gap, scenario_gap_filled
+        return json_bytes({
+            "gap_hex": scenario_gap().hex(),
+            "filled_hex": scenario_gap_filled().hex(),
+            "gap_lsn": 22,
+            "gap_range": [21, 23],
+        }) + (None, None, None)
     if path.startswith("/api/wal/") and method == "POST":
         try:
             require_login(req)
@@ -186,6 +206,74 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes(result) + (None, None, None)
         return json_bytes({"error": "未知预写动作"}, 404) + (None, None, None)
 
+    # ---- 缺口四面同锁：首屏单包 / 缺口账册 / 重放安装 / 补齐 / 检查点钉附 / 校验放行 ----
+    if method == "GET" and path == "/api/replays/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import replays_svc
+        board_payload = replays_svc.page_board()
+        board_payload["user"] = _user()
+        return json_bytes(board_payload) + (None, None, None)
+
+    if method == "GET" and path in ("/api/gap-board",):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        return json_bytes(gap_ledger.board()) + (None, None, None)
+
+    if method == "GET" and path in ("/api/gap-ledger", "/api/gap_ledger", "/api/gaps"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        gap_board = gap_ledger.board()
+        return json_bytes({
+            **gap_board,
+            "items": gap_board["slots"],
+            "lock": {"locked": gap_board["locked"], "reason": gap_board["reason"]},
+        }) + (None, None, None)
+
+    gap_get_assess = ("/api/checkpoints/assess", "/api/gaps/assess")
+    if method == "POST" and path in gap_get_assess:
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        return json_bytes(gap_ledger.pin_assess(body or {})) + (None, None, None)
+
+    gap_write_routes = {
+        "/api/replays/install": gap_ledger.install_to_replay,
+        "/api/replays/install-gap": gap_ledger.install_to_replay,
+        "/api/gaps/install": gap_ledger.install_to_replay,
+        "/api/gap-ledger/install": gap_ledger.install_to_replay,
+        "/api/gap_ledger/install": gap_ledger.install_to_replay,
+        "/api/gaps/fill": gap_ledger.fill_slot,
+        "/api/gap-ledger/fill": gap_ledger.fill_slot,
+        "/api/gap_ledger/fill": gap_ledger.fill_slot,
+        "/api/checkpoints/pin": gap_ledger.pin_execute,
+        "/api/checkpoints/pin-ready": gap_ledger.pin_execute,
+        "/api/gaps/pin": gap_ledger.pin_execute,
+        "/api/verifies/release": gap_ledger.release_install,
+        "/api/gaps/release": gap_ledger.release_install,
+    }
+    if method == "POST" and path in gap_write_routes:
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        user = _user()
+        if user.get("role") != "dispatcher":
+            return json_bytes({"error": "只读账号不可写"}, 403) + (None, None, None)
+        try:
+            result = gap_write_routes[path](body or {}, user["username"])
+        except ValueError as exc:
+            return json_bytes({"error": str(exc)}, 400) + (None, None, None)
+        http_status = int(result.pop("http_status", 200) or 200)
+        return json_bytes(result, http_status) + (None, None, None)
+
     from services import API_MAP
     for slug, mod_name in API_MAP.items():
         base = "/api/" + slug
@@ -209,6 +297,10 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             except PermissionError as exc:
                 return json_bytes({"error": str(exc)}, 403) + (None, None, None)
             svc = import_module("services." + mod_name)
+            if slug == "replays" and _is_gap_install_body(body or {}):
+                gap_result = gap_ledger.install_to_replay(body or {}, user["username"])
+                gap_status = int(gap_result.pop("http_status", 200) or 200)
+                return json_bytes(gap_result, gap_status) + (None, None, None)
             try:
                 item = svc.create_item(body or {}, user["username"])
             except ValueError as exc:

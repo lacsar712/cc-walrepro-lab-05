@@ -21,6 +21,7 @@ def seed_data() -> None:
     with connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS c FROM db_instance").fetchone()["c"]
         if count:
+            _seed_gap_ledger()
             return
         ts = now_iso()
         conn.execute(
@@ -84,3 +85,13 @@ def seed_data() -> None:
             ["PRM-01", "VER-01", "值班员", "未盖印", "草稿", "seed-hold", "seeder", ts, ts],
         )
         conn.commit()
+    _seed_gap_ledger()
+
+
+def _seed_gap_ledger() -> None:
+    """把日志号缺口试档预登进缺口账册，四面首屏即同锁（幂等）。"""
+    try:
+        from services.gap_ledger import seed_gap_state
+        seed_gap_state()
+    except Exception as exc:  # 缺口播种失败不应拖垮整站启动
+        print("gap ledger seed skipped:", exc)

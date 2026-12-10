@@ -2,3 +2,7 @@ __pycache__/
 .pytest_cache/
 *.sqlite3
 data/
+.venv/
+*.pyc
+*.db
+*.log

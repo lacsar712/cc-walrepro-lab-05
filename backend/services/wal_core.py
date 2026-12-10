@@ -742,6 +742,18 @@ def scenario_gap(page_size: int = 64) -> bytes:
     return build_segment(5, 20, page_size, records)
 
 
+def scenario_gap_filled(page_size: int = 64) -> bytes:
+    """缺口补齐档：在空槽日志号 22 补入同事务插入，20..24 逐条连续。"""
+    records = [
+        (REC_CHECKPOINT, 20, 0, 0, pack_checkpoint_payload(21, 0)),
+        (REC_BEGIN, 21, 4, 0, b""),
+        (REC_INSERT, 22, 4, 4, b"fill-22"),
+        (REC_INSERT, 23, 4, 4, b"gap"),
+        (REC_COMMIT, 24, 4, 0, b""),
+    ]
+    return build_segment(5, 20, page_size, records)
+
+
 def scenario_ckpt_beyond(page_size: int = 64) -> bytes:
     records = [
         (REC_CHECKPOINT, 30, 0, 0, pack_checkpoint_payload(9999, 0)),
@@ -765,6 +777,7 @@ def write_fixture_set(directory) -> dict[str, int]:
         "truncated.bin": scenario_truncated,
         "bad_crc.bin": scenario_bad_crc,
         "gap.bin": scenario_gap,
+        "gap_filled.bin": scenario_gap_filled,
         "ckpt_beyond.bin": scenario_ckpt_beyond,
         "bad_mark.bin": scenario_bad_mark,
     }

@@ -107,6 +107,59 @@ CREATE TABLE IF NOT EXISTS audit_log(
   actor TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS gap_slot(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  gap_no TEXT NOT NULL,
+  gap_key TEXT NOT NULL UNIQUE,
+  scope TEXT,
+  seg_no TEXT,
+  prev_lsn INTEGER NOT NULL,
+  missing_lsn INTEGER NOT NULL,
+  missing_count INTEGER NOT NULL DEFAULT 1,
+  next_lsn INTEGER NOT NULL,
+  missing_lsns TEXT,
+  status TEXT NOT NULL,
+  reason TEXT,
+  fingerprint TEXT,
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  filled_at TEXT
+);
+CREATE TABLE IF NOT EXISTS gap_edge(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  gap_key TEXT NOT NULL,
+  surface TEXT NOT NULL,
+  ref_no TEXT,
+  state TEXT NOT NULL,
+  deny_count INTEGER NOT NULL DEFAULT 0,
+  last_detail TEXT,
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  UNIQUE(gap_key, surface)
+);
+CREATE TABLE IF NOT EXISTS gap_event(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  gap_key TEXT NOT NULL,
+  surface TEXT NOT NULL,
+  action TEXT NOT NULL,
+  result TEXT,
+  ref_no TEXT,
+  detail TEXT,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS gap_claim(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_key TEXT NOT NULL UNIQUE,
+  gap_key TEXT,
+  replay_no TEXT,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_gap_event_key ON gap_event(gap_key);
+CREATE INDEX IF NOT EXISTS idx_gap_edge_key ON gap_edge(gap_key);
 """
 
 
@@ -121,8 +174,9 @@ def data_dir() -> Path:
 def connect() -> sqlite3.Connection:
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(folder / "walrepro.sqlite3")
+    conn = sqlite3.connect(folder / "walrepro.sqlite3", timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=30000")
     return conn
 
 

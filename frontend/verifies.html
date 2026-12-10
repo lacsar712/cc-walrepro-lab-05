@@ -14,6 +14,11 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card" data-gap-surface="verify">
+      <div class="card-head"><h2>缺口放行卡</h2><span class="muted">复原校验与缺口账册同锁</span></div>
+      <div id="verify-gap-box"><p class="muted">缺口锁态加载中…</p></div>
+      <p class="muted gap-hint">缺口仍空时，复原校验卡片不得放行安装；缺口补齐、链号连续后才允许放行。</p>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
@@ -74,6 +79,7 @@
     <button type="button" id="btn-logout">退出</button>
   </aside>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/gapdesk.js"></script>
   <script src="/static/js/pages/verifies.js"></script>
 </body>
 </html>

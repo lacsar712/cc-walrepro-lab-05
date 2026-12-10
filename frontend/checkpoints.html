@@ -14,6 +14,11 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card" data-gap-surface="checkpoint">
+      <div class="card-head"><h2>缺口钉附锁</h2><span class="muted">检查点附页与缺口账册同锁</span></div>
+      <div id="ckpt-gap-box"><p class="muted">缺口锁态加载中…</p></div>
+      <p class="muted gap-hint">缺口未补时本页只显示缺口空槽徽与“不可钉”，钉附钮保持锁灰、不预涂可钉色；缺口补齐且账册回流后，徽标才翻为齐套·可钉。</p>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
@@ -73,6 +78,7 @@
     <button type="button" id="btn-logout">退出</button>
   </aside>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/gapdesk.js"></script>
   <script src="/static/js/pages/checkpoints.js"></script>
 </body>
 </html>

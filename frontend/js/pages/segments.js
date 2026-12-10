@@ -10,6 +10,10 @@
   }
   function bind() {
     WR.wireChrome();
+    if (window.GapDesk) {
+      GapDesk.mountLedger(document.getElementById("seg-gap-box"));
+      GapDesk.fetchBoard().catch((e) => WR.flash(e, true));
+    }
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => WR.flash(e, true));
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();

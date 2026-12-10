@@ -1,4 +1,4 @@
-/* 预写重放台 · 复原校验 */
+/* 预写重放台 · 复原校验（缺口放行卡：有缺口不放行安装） */
 (function () {
   const api = "/api/verifies";
   const title = "复原校验";
@@ -10,6 +10,10 @@
   }
   function bind() {
     WR.wireChrome();
+    if (window.GapDesk) {
+      GapDesk.mountReleaseCard(document.getElementById("verify-gap-box"));
+      GapDesk.fetchBoard().catch((e) => WR.flash(e, true));
+    }
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => WR.flash(e, true));
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
@@ -41,7 +45,6 @@
         document.getElementById("probe-out").textContent = JSON.stringify(out, null, 2);
       } catch (ex) { WR.flash(ex, true); }
     };
-
   }
   function start() {
     bind();

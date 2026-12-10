@@ -29,6 +29,10 @@ def snapshot(ref: str = "") -> dict[str, Any]:
         packs["replays"] = conn.execute("SELECT * FROM crash_replay ORDER BY id DESC LIMIT 8").fetchall()
         packs["verifies"] = conn.execute("SELECT * FROM replay_verify ORDER BY id DESC LIMIT 8").fetchall()
         packs["promotes"] = conn.execute("SELECT * FROM wal_promote ORDER BY id DESC LIMIT 8").fetchall()
+        try:
+            packs["gaps"] = conn.execute("SELECT * FROM gap_slot ORDER BY id DESC LIMIT 8").fetchall()
+        except Exception:
+            packs["gaps"] = []
     pages = {key: [dict(row) for row in rows] for key, rows in packs.items()}
     titles = {
         "instances": "库实例册",
@@ -38,6 +42,7 @@ def snapshot(ref: str = "") -> dict[str, Any]:
         "replays": "崩溃重放",
         "verifies": "复原校验",
         "promotes": "升正放行",
+        "gaps": "缺口账册",
     }
     checks = []
     for key, rows in pages.items():
@@ -79,6 +84,16 @@ def triage() -> dict[str, Any]:
             ).fetchone()["c"]
         if bad:
             items.append({"kind": "未闭合", "ref": title, "text": "有" + str(bad) + "条撕裂、截断、缺口或未过"})
+    try:
+        with connect() as gap_conn:
+            open_gaps = gap_conn.execute(
+                "SELECT gap_key, reason FROM gap_slot WHERE status=?", ("缺口",)
+            ).fetchall()
+        for gap in open_gaps:
+            items.append({"kind": "缺口未闭", "ref": "缺口账册",
+                           "text": str(gap["reason"] or gap["gap_key"]) + "；四面同锁，补齐前禁止安装/钉附/放行"})
+    except Exception:
+        pass
     from services.rules import all_rule_entries
     for entry in all_rule_entries():
         items.append({"kind": "规则提示", "ref": entry["slug"], "text": entry["hint"]})
@@ -117,6 +132,12 @@ def promote_check(verify_no: str) -> dict[str, Any]:
         segments = conn.execute(
             "SELECT seg_no, status FROM wal_segment WHERE status IN ('截断','校验坏','缺口')"
         ).fetchall()
+        try:
+            open_gaps = conn.execute(
+                "SELECT gap_key, reason FROM gap_slot WHERE status=?", ("缺口",)
+            ).fetchall()
+        except Exception:
+            open_gaps = []
     if not row:
         return {"status": "阻塞", "promote_ok": False, "reason": "找不到校验号 " + key}
     reasons = []
@@ -128,6 +149,9 @@ def promote_check(verify_no: str) -> dict[str, Any]:
         reasons.append("仍有 " + str(len(torns)) + " 条撕裂页未改判完好")
     if segments:
         reasons.append("仍有 " + str(len(segments)) + " 段处于截断、校验坏或缺口")
+    if open_gaps:
+        reasons.append("仍有 " + str(len(open_gaps)) + " 个日志号缺口未补（"
+                       + "；".join(str(g["reason"] or g["gap_key"]) for g in open_gaps) + "），四面同锁不得放行")
     if reasons:
         return {
             "status": "阻塞",
