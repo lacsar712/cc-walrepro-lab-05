@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>预写重放台 · 检查点钉</title>
+  <link rel="stylesheet" href="/static/css/walrepro.css" />
+</head>
+<body class="wr-shell">
+  <main class="wr-main">
+    <header class="wr-head">
+      <h1>检查点钉</h1>
+      <p class="muted">库实例册 → WAL段装载 → 检查点钉 → 撕裂页探测 → 崩溃重放 → 复原校验 → 升正放行</p>
+      <p id="session-banner" class="muted">加载会话…</p>
+    </header>
+    <div id="flash-bar" class="flash hidden"></div>
+    <section class="card">
+      <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div id="data-table"></div>
+    </section>
+    <section class="card">
+      <h2>本步写入</h2>
+      <form id="action-form" class="grid-form" data-write-only>
+        <label>检查点号<input name="ckpt_no" type="text" required /></label>
+        <label>段号<input name="seg_no" type="text" required /></label>
+        <label>重做起点<input name="redo_lsn" type="number" required /></label>
+        <label>模糊标记<input name="fuzzy_flag" type="text" required /></label>
+        <label>状态<input name="status" type="text" required /></label>
+        <label>备注<input name="note" type="text"  /></label>
+        <button type="submit" data-write-only>提交写入</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>本步汇总</h2>
+      <pre id="summary-box" class="mono"></pre>
+    </section>
+    <section class="card">
+      <h2>联读</h2>
+      <div class="row">
+        <label>引用键<input id="cross-ref" placeholder="实例代号或单号" /></label>
+        <button type="button" id="btn-cross">联读</button>
+      </div>
+      <pre id="cross-out" class="mono"></pre>
+      <div id="readiness-box" class="muted" style="margin-top:10px"></div>
+    </section>
+
+
+    <section class="card">
+      <h2>试档探测</h2>
+      <p class="muted">把 WAL1 试档贴成十六进制。本页动作：抽出检查点。</p>
+      <div class="row">
+        <label style="flex:1">十六进制<textarea id="probe-hex" rows="4" placeholder="WAL1 段十六进制"></textarea></label>
+      </div>
+      
+      <button type="button" id="btn-probe">抽出检查点</button>
+      <pre id="probe-out" class="mono"></pre>
+    </section>
+    <section class="card">
+      <h2>阻断队列</h2>
+      <div id="triage-hint" class="muted">加载中…</div>
+    </section>
+  </main>
+  <aside class="wr-drawer">
+    <span class="brand">预写重放台</span>
+    <span class="hint">右侧琥珀抽屉</span>
+    <a href="/instances.html">库实例册</a>
+<a href="/segments.html">WAL段装载</a>
+<a href="/checkpoints.html">检查点钉</a>
+<a href="/torns.html">撕裂页探测</a>
+<a href="/replays.html">崩溃重放</a>
+<a href="/verifies.html">复原校验</a>
+<a href="/promotes.html">升正放行</a>
+    <button type="button" id="btn-logout">退出</button>
+  </aside>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/pages/checkpoints.js"></script>
+</body>
+</html>

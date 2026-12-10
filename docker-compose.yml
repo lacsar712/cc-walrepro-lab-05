@@ -1,0 +1,22 @@
+name: cc-walrepro-lab-walrepro-05
+services:
+  walrepro:
+    build: ./backend
+    container_name: cc-walrepro-lab-walrepro-05
+    ports: ["15204:15200"]
+    volumes:
+      - walrepro_sqlite:/data
+      - ./frontend:/app/frontend:ro
+    environment:
+      WALREPRO_DATA: /data
+      WALREPRO_PORT: "15200"
+      PYTHONPATH: /app/backend
+      LAB_FRONTEND: /app/frontend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:15200/login', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+volumes:
+  walrepro_sqlite:

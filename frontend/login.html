@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>预写重放台 · 登录</title>
+  <link rel="stylesheet" href="/static/css/walrepro.css" />
+</head>
+<body class="login-wrap">
+  <main class="login-card">
+    <h1>预写重放台</h1>
+    <p class="muted">登录后进入库实例册。值班写口账号 admin，密码 admin123。观察账号 observer 使用同一密码，只能看不能改。</p>
+    <p class="muted">库实例册 → WAL段装载 → 检查点钉 → 撕裂页探测 → 崩溃重放 → 复原校验 → 升正放行</p>
+    <form id="login-form">
+      <label>账号<input name="username" value="admin" autocomplete="username" required /></label>
+      <label>密码<input name="password" type="password" value="admin123" autocomplete="current-password" required /></label>
+      <button type="submit">登录</button>
+    </form>
+    <p id="login-error" class="flash hidden"></p>
+  </main>
+  <script src="/static/js/common.js"></script>
+  <script>
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await WR.api("POST", "/api/login", { username: fd.get("username"), password: fd.get("password") });
+        location.href = "/instances.html";
+      } catch (ex) {
+        const err = document.getElementById("login-error");
+        err.textContent = String(ex.message || ex);
+        err.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
